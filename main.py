@@ -1,5 +1,5 @@
 # ============================================================
-# BREAKOUT CLONE - PASO 6.3: SISTEMA DE PARTÍCULAS
+# BREAKOUT CLONE - PASO 6.4: SISTEMA DE VIDAS
 # ============================================================
 import pygame
 import sys
@@ -18,6 +18,10 @@ pygame.display.set_caption("New Break Out!")
 # Reloj para controlar los FPS
 clock = pygame.time.Clock()
 
+# Fuentes para el texto de "Game Over"
+fuente = pygame.font.Font(None, 48)
+fuente_game_over = pygame.font.Font(None, 100)
+
 # Definición de colores
 NEGRO = (0,0,0)
 BLANCO = (255,255,255)
@@ -33,6 +37,12 @@ COLORES_LADRILLOS = {
     4: AMARILLO,
     5: ROJO
 }
+
+# ============================================================
+# VARIABLES DE ESTADO DEL JUEGO
+# ============================================================
+vidas = 5
+juego_terminado = False
 
 # ============================================================
 # PALETA (PADDLE)
@@ -149,99 +159,105 @@ while run:
     # ========================================================
     # LÓGICA DEL JUEGO
     # ========================================================
-    # Movimiento de la paleta
-    teclas = pygame.key.get_pressed()
+    if not juego_terminado:
 
-    if teclas[pygame.K_LEFT] or teclas[pygame.K_a]:
-        paleta_rect.x -= PALETA_VELOCIDAD
+        # Movimiento de la paleta
+        teclas = pygame.key.get_pressed()
 
-        if paleta_rect.left < 0:
-            paleta_rect.left = 0
+        if teclas[pygame.K_LEFT] or teclas[pygame.K_a]:
+            paleta_rect.x -= PALETA_VELOCIDAD
 
-    if teclas[pygame.K_RIGHT] or teclas[pygame.K_d]:
-        paleta_rect.x += PALETA_VELOCIDAD
+            if paleta_rect.left < 0:
+                paleta_rect.left = 0
 
-        if paleta_rect.right > ANCHO:
-            paleta_rect.right = ANCHO
+        if teclas[pygame.K_RIGHT] or teclas[pygame.K_d]:
+            paleta_rect.x += PALETA_VELOCIDAD
 
-    # --- Comportamiento según el estado de la pelota ---
-    if not pelota_en_movimiento:
-        pelota_rect.centerx = ANCHO // 2
-        pelota_rect.centery = ALTO // 2
+            if paleta_rect.right > ANCHO:
+                paleta_rect.right = ANCHO
 
-    else:
-        # --- Movimiento de la pelota ---
-        pelota_rect.x += PELOTA_VELOCIDAD_X
-        pelota_rect.y += PELOTA_VELOCIDAD_Y
+        # --- Comportamiento según el estado de la pelota ---
+        if not pelota_en_movimiento:
+            pelota_rect.centerx = ANCHO // 2
+            pelota_rect.centery = ALTO // 2
 
-        # --- Rebote en las paredes laterales ---
-        if pelota_rect.left <= 0 or pelota_rect.right >= ANCHO:
-            PELOTA_VELOCIDAD_X *= -1
+        else:
+            # --- Movimiento de la pelota ---
+            pelota_rect.x += PELOTA_VELOCIDAD_X
+            pelota_rect.y += PELOTA_VELOCIDAD_Y
 
-        # --- Rebote en el techo ---
-        if pelota_rect.top <= 0:
-            PELOTA_VELOCIDAD_Y *= -1
+            # --- Rebote en las paredes laterales ---
+            if pelota_rect.left <= 0 or pelota_rect.right >= ANCHO:
+                PELOTA_VELOCIDAD_X *= -1
 
-        # --- Rebote en la paleta ---
-        if pelota_rect.colliderect(paleta_rect) and PELOTA_VELOCIDAD_Y > 0:
-            PELOTA_VELOCIDAD_Y *= -1
+            # --- Rebote en el techo ---
+            if pelota_rect.top <= 0:
+                PELOTA_VELOCIDAD_Y *= -1
 
-            pelota_rect.bottom = paleta_rect.top
+            # --- Rebote en la paleta ---
+            if pelota_rect.colliderect(paleta_rect) and PELOTA_VELOCIDAD_Y > 0:
+                PELOTA_VELOCIDAD_Y *= -1
 
-        # --- Colisión con los ladrillos ---
-        for ladrillo in ladrillos[:]:
-            if pelota_rect.colliderect(ladrillo["rect"]):
+                pelota_rect.bottom = paleta_rect.top
 
-                color_del_ladrillo = COLORES_LADRILLOS[ladrillo["vida"]]
+            # --- Colisión con los ladrillos ---
+            for ladrillo in ladrillos[:]:
+                if pelota_rect.colliderect(ladrillo["rect"]):
 
-                ladrillo["vida"] -= 1
+                    color_del_ladrillo = COLORES_LADRILLOS[ladrillo["vida"]]
 
-                if ladrillo["vida"] <= 0:
-                    centro_x = ladrillo["rect"].centerx
-                    centro_y = ladrillo["rect"].centery
-                    # Llamado a la función
-                    crear_particulas(centro_x, centro_y, color_del_ladrillo)
+                    ladrillo["vida"] -= 1
 
-                    ladrillos.remove(ladrillo)
+                    if ladrillo["vida"] <= 0:
+                        centro_x = ladrillo["rect"].centerx
+                        centro_y = ladrillo["rect"].centery
+                        # Llamado a la función
+                        crear_particulas(centro_x, centro_y, color_del_ladrillo)
 
-                superposicion_x = min(pelota_rect.right, ladrillo["rect"].right) - max(pelota_rect.left, ladrillo["rect"].left)
-                superposicion_y = min(pelota_rect.bottom, ladrillo["rect"].bottom) - max(pelota_rect.top, ladrillo["rect"].top)
+                        ladrillos.remove(ladrillo)
 
-                if superposicion_x < superposicion_y:
-                    PELOTA_VELOCIDAD_X *= -1
-                    if PELOTA_VELOCIDAD_X > 0:
-                        pelota_rect.left = ladrillo["rect"].right
+                    superposicion_x = min(pelota_rect.right, ladrillo["rect"].right) - max(pelota_rect.left, ladrillo["rect"].left)
+                    superposicion_y = min(pelota_rect.bottom, ladrillo["rect"].bottom) - max(pelota_rect.top, ladrillo["rect"].top)
+
+                    if superposicion_x < superposicion_y:
+                        PELOTA_VELOCIDAD_X *= -1
+                        if PELOTA_VELOCIDAD_X > 0:
+                            pelota_rect.left = ladrillo["rect"].right
+                        else:
+                            pelota_rect.right = ladrillo["rect"].left
                     else:
-                        pelota_rect.right = ladrillo["rect"].left
+                        PELOTA_VELOCIDAD_Y *= -1
+                        if PELOTA_VELOCIDAD_Y > 0:
+                            pelota_rect.top = ladrillo["rect"].bottom
+                        else:
+                            pelota_rect.bottom = ladrillo["rect"].top
+
+                    break
+
+            # En caso de caer al vacío
+            if pelota_rect.top > ALTO:
+                vidas -= 1
+                if vidas > 0:
+                    pelota_rect.center = (ANCHO // 2, ALTO // 2)
+                    pelota_en_movimiento = False
                 else:
-                    PELOTA_VELOCIDAD_Y *= -1
-                    if PELOTA_VELOCIDAD_Y > 0:
-                        pelota_rect.top = ladrillo["rect"].bottom
-                    else:
-                        pelota_rect.bottom = ladrillo["rect"].top
+                    juego_terminado = True
+                    pelota_en_movimiento = False
 
-                break
+        # ========================================================
+        # ACTUALIZACIÓN DE LAS PARTÍCULAS
+        # ========================================================
 
-        # En caso de caer al vacío
-        if pelota_rect.top > ALTO:
-            pelota_rect.center = (ANCHO // 2, ALTO // 2)
+        for p in particulas[:]:
+            p["x"] += p["vel_x"]
+            p["y"] += p["vel_y"]
 
-            pelota_en_movimiento = False
+            p["vel_y"] += 0.5
 
-    # ========================================================
-    # ACTUALIZACIÓN DE LAS PARTÍCULAS
-    # ========================================================
+            p["tiempo_vida"] -= 1
 
-    for p in particulas[:]:
-        p["x"] += p["vel_x"]
-        p["y"] += p["vel_y"]
-
-        p["vel_y"] += 0.5
-
-        p["tiempo_vida"] -= 1
-
-        if p["tiempo_vida"] <= 0:
-            particulas.remove(p)
+            if p["tiempo_vida"] <= 0:
+                particulas.remove(p)
 
     # ---- Dibujo ----
     pantalla.fill(NEGRO) # Fondo negro para empezar
@@ -261,9 +277,18 @@ while run:
     #Dibujamos la paleta
     pygame.draw.rect(pantalla, AZUL, paleta_rect)
 
-    #Dibujamos la pelota
+    # Dibujamos la pelota
     pygame.draw.circle(pantalla, BLANCO, pelota_rect.center, PELOTA_RADIO)
 
+    # Dibujamos el contador de vidas en la esquina superior izquierda
+    texto_vidas = fuente.render(f"Vidas: {vidas}", True, BLANCO)
+
+    pantalla.blit(texto_vidas, (20,20))
+
+    if juego_terminado:
+        texto_game_over = fuente_game_over.render("GAME OVER", True, ROJO)
+        rect_texto = texto_game_over.get_rect(center = (ANCHO // 2, ALTO // 2))
+        pantalla.blit(texto_game_over, rect_texto)
 
     # Actualizar pantalla
     pygame.display.flip()
