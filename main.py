@@ -1,23 +1,132 @@
+# ============================================================
+# BREAKOUT CLONE - PASO 6.3: SISTEMA DE PARTÍCULAS
+# ============================================================
 import pygame
 import sys
+import random
 
 # 1. Inicialización
 pygame.init()
 
 # 2. Configuración de la pantalla (proporción 16:9)
 # 1280px / 720px = 1.777... (16:9)
-
 ANCHO = 1280
 ALTO = 720
-
 pantalla = pygame.display.set_mode((ANCHO, ALTO))
-
 pygame.display.set_caption("New Break Out!")
 
 # Reloj para controlar los FPS
 clock = pygame.time.Clock()
 
-# Bucle principal del juego
+# Definición de colores
+NEGRO = (0,0,0)
+BLANCO = (255,255,255)
+AZUL = (0,100,255)
+ROJO = (255,50,50)
+AMARILLO = (255,255,0)
+VERDE = (50,255,50)
+
+COLORES_LADRILLOS = {
+    1: BLANCO,
+    2: AZUL,
+    3: VERDE,
+    4: AMARILLO,
+    5: ROJO
+}
+
+# ============================================================
+# PALETA (PADDLE)
+# ============================================================
+PALETA_ANCHO = 150
+PALETA_ALTO = 20
+
+# Creamos la paleta a partir de un rectángulo
+paleta_rect = pygame.Rect(
+    (ANCHO // 2) - (PALETA_ANCHO // 2),
+    ALTO - 50,
+    PALETA_ANCHO,
+    PALETA_ALTO
+)
+
+PALETA_VELOCIDAD = 8
+
+# ============================================================
+# PELOTA
+# ============================================================
+PELOTA_RADIO = 15
+
+# Creamos la pelota a partir de un rectángulo
+pelota_rect = pygame.Rect(
+    (ANCHO // 2) - PELOTA_RADIO,
+    (ALTO // 2) - PELOTA_RADIO,
+    PELOTA_RADIO * 2,
+    PELOTA_RADIO * 2
+)
+
+PELOTA_VELOCIDAD_X = 7
+PELOTA_VELOCIDAD_Y = 7
+
+# Estado de la pelota
+pelota_en_movimiento = False
+
+# ============================================================
+# LADRILLOS
+# ============================================================
+LADRILLO_ANCHO = 100
+LADRILLO_ALTO = 30
+
+# Separación entre ladrillos
+MARGEN = 10
+
+# Lista vacía
+ladrillos = []
+
+FILAS = 5
+COLUMNAS = 10
+
+# Calculamos el espacio a ocupar
+espacio_total_ancho = (COLUMNAS * LADRILLO_ANCHO) + ((COLUMNAS - 1) * MARGEN)
+inicio_x = (ANCHO - espacio_total_ancho) // 2
+inicio_y = 60
+
+# Ciclo anidado para la creación de ladrillos
+for fila in range(FILAS):
+    for columna in range(COLUMNAS):
+        x = inicio_x + columna * (LADRILLO_ANCHO + MARGEN)
+        y = inicio_y + fila * (LADRILLO_ALTO + MARGEN)
+
+        # Definimos las vidas y color de cada ladrillo
+        vida_inicial = 5 - fila
+
+        # Convertimos la variable a diccionario para que persista el color
+        nuevo_ladrillo = {
+            "rect": pygame.Rect(x, y, LADRILLO_ANCHO, LADRILLO_ALTO),
+            "vida": vida_inicial
+        }
+
+        ladrillos.append(nuevo_ladrillo)
+
+# ============================================================
+# SISTEMA DE PARTÍCULAS
+# ============================================================
+particulas = []
+
+def crear_particulas(x, y, color):
+    for _ in range(15):
+        particula = {
+            "x": x,
+            "y": y,
+            "vel_x": random.uniform(-6, 6),
+            "vel_y": random.uniform(-8, 2),
+            "color": color,
+            "tiempo_vida": random.randint(20, 40) # número de frames que estará viva la partícula
+        }
+        particulas.append(particula)
+
+
+# ============================================================
+# BUCLE PRINCIPAL
+# ============================================================
 run = True
 while run:
     # Gestión de eventos
@@ -25,12 +134,135 @@ while run:
         if evento.type == pygame.QUIT:
             run = False
 
-    # ---- Lógica del juego ----
+        # La pelota esperará una tecla para iniciar su movimiento
+        if evento.type == pygame.KEYDOWN:
+            if evento.key == pygame.K_SPACE:
+                if not pelota_en_movimiento:
+                    pelota_en_movimiento = True
+
+                    # Movimiento inicial aleatorio
+                    direccion_x = random.choice([1, -1])
+
+                    PELOTA_VELOCIDAD_X = 7 * direccion_x
+                    PELOTA_VELOCIDAD_Y = 7
+
+    # ========================================================
+    # LÓGICA DEL JUEGO
+    # ========================================================
+    # Movimiento de la paleta
+    teclas = pygame.key.get_pressed()
+
+    if teclas[pygame.K_LEFT] or teclas[pygame.K_a]:
+        paleta_rect.x -= PALETA_VELOCIDAD
+
+        if paleta_rect.left < 0:
+            paleta_rect.left = 0
+
+    if teclas[pygame.K_RIGHT] or teclas[pygame.K_d]:
+        paleta_rect.x += PALETA_VELOCIDAD
+
+        if paleta_rect.right > ANCHO:
+            paleta_rect.right = ANCHO
+
+    # --- Comportamiento según el estado de la pelota ---
+    if not pelota_en_movimiento:
+        pelota_rect.centerx = ANCHO // 2
+        pelota_rect.centery = ALTO // 2
+
+    else:
+        # --- Movimiento de la pelota ---
+        pelota_rect.x += PELOTA_VELOCIDAD_X
+        pelota_rect.y += PELOTA_VELOCIDAD_Y
+
+        # --- Rebote en las paredes laterales ---
+        if pelota_rect.left <= 0 or pelota_rect.right >= ANCHO:
+            PELOTA_VELOCIDAD_X *= -1
+
+        # --- Rebote en el techo ---
+        if pelota_rect.top <= 0:
+            PELOTA_VELOCIDAD_Y *= -1
+
+        # --- Rebote en la paleta ---
+        if pelota_rect.colliderect(paleta_rect) and PELOTA_VELOCIDAD_Y > 0:
+            PELOTA_VELOCIDAD_Y *= -1
+
+            pelota_rect.bottom = paleta_rect.top
+
+        # --- Colisión con los ladrillos ---
+        for ladrillo in ladrillos[:]:
+            if pelota_rect.colliderect(ladrillo["rect"]):
+
+                color_del_ladrillo = COLORES_LADRILLOS[ladrillo["vida"]]
+
+                ladrillo["vida"] -= 1
+
+                if ladrillo["vida"] <= 0:
+                    centro_x = ladrillo["rect"].centerx
+                    centro_y = ladrillo["rect"].centery
+                    # Llamado a la función
+                    crear_particulas(centro_x, centro_y, color_del_ladrillo)
+
+                    ladrillos.remove(ladrillo)
+
+                superposicion_x = min(pelota_rect.right, ladrillo["rect"].right) - max(pelota_rect.left, ladrillo["rect"].left)
+                superposicion_y = min(pelota_rect.bottom, ladrillo["rect"].bottom) - max(pelota_rect.top, ladrillo["rect"].top)
+
+                if superposicion_x < superposicion_y:
+                    PELOTA_VELOCIDAD_X *= -1
+                    if PELOTA_VELOCIDAD_X > 0:
+                        pelota_rect.left = ladrillo["rect"].right
+                    else:
+                        pelota_rect.right = ladrillo["rect"].left
+                else:
+                    PELOTA_VELOCIDAD_Y *= -1
+                    if PELOTA_VELOCIDAD_Y > 0:
+                        pelota_rect.top = ladrillo["rect"].bottom
+                    else:
+                        pelota_rect.bottom = ladrillo["rect"].top
+
+                break
+
+        # En caso de caer al vacío
+        if pelota_rect.top > ALTO:
+            pelota_rect.center = (ANCHO // 2, ALTO // 2)
+
+            pelota_en_movimiento = False
+
+    # ========================================================
+    # ACTUALIZACIÓN DE LAS PARTÍCULAS
+    # ========================================================
+
+    for p in particulas[:]:
+        p["x"] += p["vel_x"]
+        p["y"] += p["vel_y"]
+
+        p["vel_y"] += 0.5
+
+        p["tiempo_vida"] -= 1
+
+        if p["tiempo_vida"] <= 0:
+            particulas.remove(p)
 
     # ---- Dibujo ----
-    pantalla.fill((0,0,0)) # Fondo negro para empezar
+    pantalla.fill(NEGRO) # Fondo negro para empezar
 
     # En esta sección dibujaremos la pelota, la paleta y los ladrillos
+
+    # Dibujamos los ladrillos en base a la lista
+    for ladrillo in ladrillos:
+        color_actual = COLORES_LADRILLOS[ladrillo["vida"]]
+        pygame.draw.rect(pantalla, color_actual, ladrillo["rect"])
+        pygame.draw.rect(pantalla, NEGRO, ladrillo["rect"], 2)
+
+    # Dibujamos las partículas
+    for p in particulas:
+        pygame.draw.rect(pantalla, p["color"], (p["x"], p["y"], 4, 4))
+
+    #Dibujamos la paleta
+    pygame.draw.rect(pantalla, AZUL, paleta_rect)
+
+    #Dibujamos la pelota
+    pygame.draw.circle(pantalla, BLANCO, pelota_rect.center, PELOTA_RADIO)
 
 
     # Actualizar pantalla
