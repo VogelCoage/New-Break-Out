@@ -1,5 +1,5 @@
 # ============================================================
-# BREAKOUT CLONE - PASO 6.5: INTEGRACIÓN DE EFECTOS DE SONIDO
+# BREAKOUT CLONE - PASO 6.6: INTEGRACIÓN DE MÚSICA DE FONDO
 # ============================================================
 import pygame
 import sys
@@ -57,6 +57,9 @@ try:
     romper_ladrillo.set_volume(1.0)
     perder_vida.set_volume(1.0)
     game_over.set_volume(1.0)
+
+    pygame.mixer.music.load("assets/sounds/background_theme.mp3")
+    pygame.mixer.music.set_volume(0.2)
 
 except pygame.error as e:
     print(f"Error al cargar sonidos: {e}")
@@ -180,6 +183,9 @@ while run:
                     PELOTA_VELOCIDAD_X = 7 * direccion_x
                     PELOTA_VELOCIDAD_Y = 7
 
+                if not pygame.mixer.music.get_busy():
+                    pygame.mixer.music.play(-1)
+
     # ========================================================
     # LÓGICA DEL JUEGO
     # ========================================================
@@ -279,6 +285,7 @@ while run:
                 else:
                     if game_over:
                         game_over.play()
+                    pygame.mixer.music.stop()
                     juego_terminado = True
                     pelota_en_movimiento = False
 
