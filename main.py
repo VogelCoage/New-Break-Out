@@ -1,5 +1,5 @@
 # ============================================================
-# BREAKOUT CLONE - PASO 6.4: SISTEMA DE VIDAS
+# BREAKOUT CLONE - PASO 6.5: INTEGRACIÓN DE EFECTOS DE SONIDO
 # ============================================================
 import pygame
 import sys
@@ -7,6 +7,7 @@ import random
 
 # 1. Inicialización
 pygame.init()
+pygame.mixer.init()
 
 # 2. Configuración de la pantalla (proporción 16:9)
 # 1280px / 720px = 1.777... (16:9)
@@ -37,6 +38,29 @@ COLORES_LADRILLOS = {
     4: AMARILLO,
     5: ROJO
 }
+
+# ============================================================
+# CARGA DE SONIDOS
+# ============================================================
+try:
+    rebote_paleta = pygame.mixer.Sound("assets/sounds/rebote_paleta.wav")
+    rebote_laterales = pygame.mixer.Sound("assets/sounds/rebote_laterales.wav")
+    rebote_ladrillo = pygame.mixer.Sound("assets/sounds/rebote_ladrillo.wav")
+    romper_ladrillo = pygame.mixer.Sound("assets/sounds/rompe_ladrillo.wav")
+    perder_vida = pygame.mixer.Sound("assets/sounds/perder_vida.mp3")
+    game_over = pygame.mixer.Sound("assets/sounds/game_over.mp3")
+
+    #Ajuste de volumen
+    rebote_paleta.set_volume(1.0)
+    rebote_laterales.set_volume(1.0)
+    rebote_ladrillo.set_volume(1.0)
+    romper_ladrillo.set_volume(1.0)
+    perder_vida.set_volume(1.0)
+    game_over.set_volume(1.0)
+
+except pygame.error as e:
+    print(f"Error al cargar sonidos: {e}")
+    rebote_paleta = rebote_laterales = rebote_ladrillo = rompe_ladrillo = perder_vida = game_over = None
 
 # ============================================================
 # VARIABLES DE ESTADO DEL JUEGO
@@ -189,14 +213,20 @@ while run:
             # --- Rebote en las paredes laterales ---
             if pelota_rect.left <= 0 or pelota_rect.right >= ANCHO:
                 PELOTA_VELOCIDAD_X *= -1
+                if rebote_laterales:
+                    rebote_laterales.play()
 
             # --- Rebote en el techo ---
             if pelota_rect.top <= 0:
                 PELOTA_VELOCIDAD_Y *= -1
+                if rebote_laterales:
+                    rebote_laterales.play()
 
             # --- Rebote en la paleta ---
             if pelota_rect.colliderect(paleta_rect) and PELOTA_VELOCIDAD_Y > 0:
                 PELOTA_VELOCIDAD_Y *= -1
+                if rebote_paleta:
+                    rebote_paleta.play()
 
                 pelota_rect.bottom = paleta_rect.top
 
@@ -205,12 +235,16 @@ while run:
                 if pelota_rect.colliderect(ladrillo["rect"]):
 
                     color_del_ladrillo = COLORES_LADRILLOS[ladrillo["vida"]]
+                    if rebote_ladrillo:
+                        rebote_ladrillo.play()
 
                     ladrillo["vida"] -= 1
 
                     if ladrillo["vida"] <= 0:
                         centro_x = ladrillo["rect"].centerx
                         centro_y = ladrillo["rect"].centery
+                        if romper_ladrillo:
+                            romper_ladrillo.play()
                         # Llamado a la función
                         crear_particulas(centro_x, centro_y, color_del_ladrillo)
 
@@ -237,10 +271,14 @@ while run:
             # En caso de caer al vacío
             if pelota_rect.top > ALTO:
                 vidas -= 1
+                if perder_vida:
+                    perder_vida.play()
                 if vidas > 0:
                     pelota_rect.center = (ANCHO // 2, ALTO // 2)
                     pelota_en_movimiento = False
                 else:
+                    if game_over:
+                        game_over.play()
                     juego_terminado = True
                     pelota_en_movimiento = False
 
