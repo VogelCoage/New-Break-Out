@@ -1,5 +1,5 @@
 # ============================================================
-# BREAKOUT CLONE - PASO 6.7: IMPLEMENTACIÓN DE PORTADA Y MENSAJE DE VICTORIA
+# BREAKOUT CLONE - PASO 6.8: ESTELA DE LA PELOTA Y SALIDA CON ESC
 # ============================================================
 import pygame
 import sys
@@ -163,6 +163,7 @@ for fila in range(FILAS):
 # SISTEMA DE PARTÍCULAS
 # ============================================================
 particulas = []
+estela_particulas = []
 
 def crear_particulas(x, y, color):
     for _ in range(15):
@@ -175,6 +176,15 @@ def crear_particulas(x, y, color):
             "tiempo_vida": random.randint(20, 40) # número de frames que estará viva la partícula
         }
         particulas.append(particula)
+
+def crear_estela(x, y):
+    estela = {
+        "x": x,
+        "y": y,
+        "tiempo_vida": 30,
+        "tiempo_max": 30
+    }
+    estela_particulas.append(estela)
 
 # ============================================================
 # FUNCIÓN PARA REINICIAR EL JUEGO
@@ -192,6 +202,7 @@ def reiniciar_juego():
     paleta_rect.centerx = ANCHO // 2
     pelota_rect.center = (ANCHO // 2, ALTO // 2)
     particulas.clear()
+    estela_particulas.clear()
     ladrillos.clear()
 
     espacio_total_ancho = (COLUMNAS * LADRILLO_ANCHO) + ((COLUMNAS - 1) * MARGEN)
@@ -224,6 +235,9 @@ while run:
 
         # Lógica del menú
         if evento.type == pygame.KEYDOWN:
+            if evento.key == pygame.K_ESCAPE:
+                run = False
+
             if estado_juego == "MENU":
                 if evento.key == pygame.K_SPACE:
                     reiniciar_juego()
@@ -285,6 +299,7 @@ while run:
                 pelota_rect.centery = ALTO // 2
 
             else:
+                crear_estela(pelota_rect.centerx, pelota_rect.centery)
                 # --- Movimiento de la pelota ---
                 pelota_rect.x += PELOTA_VELOCIDAD_X
                 pelota_rect.y += PELOTA_VELOCIDAD_Y
@@ -382,6 +397,11 @@ while run:
                 if p["tiempo_vida"] <= 0:
                     particulas.remove(p)
 
+            for e in estela_particulas[:]:
+                e["tiempo_vida"] -= 1
+                if e["tiempo_vida"] <= 0:
+                    estela_particulas.remove(e)
+
         # ---- Dibujo ----
         
 
@@ -396,6 +416,23 @@ while run:
         # Dibujamos las partículas
         for p in particulas:
             pygame.draw.rect(pantalla, p["color"], (p["x"], p["y"], 4, 4))
+
+        for e in estela_particulas:
+            proporcion = e["tiempo_vida"] / e["tiempo_max"]
+            radio_actual = max(1, int((PELOTA_RADIO * 0.9) * proporcion))
+            r = 255
+            g = int(50 + (255 - 50) * (1 - proporcion))
+            b = int(50 + (255 - 50) * (1 - proporcion))
+
+            alpha_actual = int(255 * proporcion)
+
+            tamanio = radio_actual * 2
+            superficie_estela = pygame.Surface((tamanio, tamanio), pygame.SRCALPHA)
+
+            pygame.draw.circle(superficie_estela, (r,g,b), (radio_actual, radio_actual), radio_actual)
+            superficie_estela.set_alpha(alpha_actual)
+            pantalla.blit(superficie_estela, (int(e["x"] - radio_actual), int(e["y"] - radio_actual)))
+
 
         #Dibujamos la paleta
         pygame.draw.rect(pantalla, AZUL, paleta_rect)
