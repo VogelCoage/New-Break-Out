@@ -1,5 +1,5 @@
 # ============================================================
-# BREAKOUT CLONE - PASO 6.6: INTEGRACIÓN DE MÚSICA DE FONDO
+# BREAKOUT CLONE - PASO 6.7: IMPLEMENTACIÓN DE PORTADA Y MENSAJE DE VICTORIA
 # ============================================================
 import pygame
 import sys
@@ -22,6 +22,8 @@ clock = pygame.time.Clock()
 # Fuentes para el texto de "Game Over"
 fuente = pygame.font.Font(None, 48)
 fuente_game_over = pygame.font.Font(None, 100)
+fuente_menu = pygame.font.Font(None, 60)
+fuente_victoria = pygame.font.Font(None, 80)
 
 # Definición de colores
 NEGRO = (0,0,0)
@@ -63,13 +65,27 @@ try:
 
 except pygame.error as e:
     print(f"Error al cargar sonidos: {e}")
-    rebote_paleta = rebote_laterales = rebote_ladrillo = rompe_ladrillo = perder_vida = game_over = None
+    rebote_paleta = rebote_laterales = rebote_ladrillo = romper_ladrillo = perder_vida = game_over = None
+
+# ============================================================
+# CARGAR IMAGEN DE PORTADA
+# ============================================================
+
+try:
+    imagen_portada = pygame.image.load("assets/imgs/new_break_out_portada.png").convert()
+    imagen_portada = pygame.transform.scale(imagen_portada, (ANCHO, ALTO))
+except FileNotFoundError:
+    print("Aviso: No se encontró el archivo, usando imagen de prueba")
+    imagen_portada = pygame.Surface((ANCHO, ALTO))
+    imagen_portada.fill((30,30,30))
 
 # ============================================================
 # VARIABLES DE ESTADO DEL JUEGO
 # ============================================================
+estado_juego = "MENU" # MENU - JUGANDO
 vidas = 5
 juego_terminado = False
+victoria = False
 
 # ============================================================
 # PALETA (PADDLE)
@@ -160,21 +176,62 @@ def crear_particulas(x, y, color):
         }
         particulas.append(particula)
 
+# ============================================================
+# FUNCIÓN PARA REINICIAR EL JUEGO
+# ============================================================
+def reiniciar_juego():
+    global vidas, juego_terminado, pelota_en_movimiento, ladrillos, particulas
+    global PELOTA_VELOCIDAD_X, PELOTA_VELOCIDAD_Y, victoria
+
+    vidas = 5
+    juego_terminado = False
+    victoria = False
+    pelota_en_movimiento = False
+    PELOTA_VELOCIDAD_X = 7
+    PELOTA_VELOCIDAD_Y = 7
+    paleta_rect.centerx = ANCHO // 2
+    pelota_rect.center = (ANCHO // 2, ALTO // 2)
+    particulas.clear()
+    ladrillos.clear()
+
+    espacio_total_ancho = (COLUMNAS * LADRILLO_ANCHO) + ((COLUMNAS - 1) * MARGEN)
+    inicio_x = (ANCHO - espacio_total_ancho) // 2
+    inicio_y = 60
+
+    for fila in range(FILAS):
+        for columna in range(COLUMNAS):
+            x = inicio_x + columna * (LADRILLO_ANCHO + MARGEN)
+            y = inicio_y + fila * (LADRILLO_ALTO + MARGEN)
+            vida_inicial = 5 - fila
+            nuevo_ladrillo = {
+                "rect": pygame.Rect(x, y, LADRILLO_ANCHO, LADRILLO_ALTO),
+                "vida": vida_inicial
+            }
+            ladrillos.append(nuevo_ladrillo)
 
 # ============================================================
 # BUCLE PRINCIPAL
 # ============================================================
 run = True
 while run:
+
+    if not pygame.mixer.music.get_busy():
+        pygame.mixer.music.play(-1)
     # Gestión de eventos
     for evento in pygame.event.get():
         if evento.type == pygame.QUIT:
             run = False
 
-        # La pelota esperará una tecla para iniciar su movimiento
+        # Lógica del menú
         if evento.type == pygame.KEYDOWN:
-            if evento.key == pygame.K_SPACE:
-                if not pelota_en_movimiento:
+            if estado_juego == "MENU":
+                if evento.key == pygame.K_SPACE:
+                    reiniciar_juego()
+                    estado_juego = "JUGANDO"
+
+            # Lógica del juego
+            elif estado_juego == "JUGANDO":
+                if evento.key == pygame.K_SPACE and not pelota_en_movimiento and not juego_terminado and not victoria:
                     pelota_en_movimiento = True
 
                     # Movimiento inicial aleatorio
@@ -183,157 +240,193 @@ while run:
                     PELOTA_VELOCIDAD_X = 7 * direccion_x
                     PELOTA_VELOCIDAD_Y = 7
 
-                if not pygame.mixer.music.get_busy():
-                    pygame.mixer.music.play(-1)
+                #Reiniciar desde el game over o la victoria
+                if (juego_terminado or victoria) and evento.key == pygame.K_r:
+                    reiniciar_juego()
+                    if not pygame.mixer.music.get_busy():
+                        pygame.mixer.music.play(-1)
 
     # ========================================================
-    # LÓGICA DEL JUEGO
+    # PANTALLA DEL MENU
     # ========================================================
-    if not juego_terminado:
+    if estado_juego == "MENU":
+        pantalla.blit(imagen_portada, (0,0))
+        # Texto parpadeante
+        if pygame.time.get_ticks() % 1000 < 600:
+            texto_inicio = fuente_menu.render("Presiona ESPACIO para jugar!", True, BLANCO)
+            rect_texto = texto_inicio.get_rect(center = (ANCHO // 2, ALTO - 150))
+            pantalla.blit(texto_inicio, rect_texto)
 
-        # Movimiento de la paleta
-        teclas = pygame.key.get_pressed()
+    # ========================================================
+    # PANTALLA DE JUEGO
+    # ========================================================
+    elif estado_juego == "JUGANDO":
+        pantalla.fill(NEGRO) # Fondo negro para empezar
+        if not juego_terminado and not victoria:
 
-        if teclas[pygame.K_LEFT] or teclas[pygame.K_a]:
-            paleta_rect.x -= PALETA_VELOCIDAD
+            # Movimiento de la paleta
+            teclas = pygame.key.get_pressed()
 
-            if paleta_rect.left < 0:
-                paleta_rect.left = 0
+            if teclas[pygame.K_LEFT] or teclas[pygame.K_a]:
+                paleta_rect.x -= PALETA_VELOCIDAD
 
-        if teclas[pygame.K_RIGHT] or teclas[pygame.K_d]:
-            paleta_rect.x += PALETA_VELOCIDAD
+                if paleta_rect.left < 0:
+                    paleta_rect.left = 0
 
-            if paleta_rect.right > ANCHO:
-                paleta_rect.right = ANCHO
+            if teclas[pygame.K_RIGHT] or teclas[pygame.K_d]:
+                paleta_rect.x += PALETA_VELOCIDAD
 
-        # --- Comportamiento según el estado de la pelota ---
-        if not pelota_en_movimiento:
-            pelota_rect.centerx = ANCHO // 2
-            pelota_rect.centery = ALTO // 2
+                if paleta_rect.right > ANCHO:
+                    paleta_rect.right = ANCHO
 
-        else:
-            # --- Movimiento de la pelota ---
-            pelota_rect.x += PELOTA_VELOCIDAD_X
-            pelota_rect.y += PELOTA_VELOCIDAD_Y
+            # --- Comportamiento según el estado de la pelota ---
+            if not pelota_en_movimiento:
+                pelota_rect.centerx = ANCHO // 2
+                pelota_rect.centery = ALTO // 2
 
-            # --- Rebote en las paredes laterales ---
-            if pelota_rect.left <= 0 or pelota_rect.right >= ANCHO:
-                PELOTA_VELOCIDAD_X *= -1
-                if rebote_laterales:
-                    rebote_laterales.play()
+            else:
+                # --- Movimiento de la pelota ---
+                pelota_rect.x += PELOTA_VELOCIDAD_X
+                pelota_rect.y += PELOTA_VELOCIDAD_Y
 
-            # --- Rebote en el techo ---
-            if pelota_rect.top <= 0:
-                PELOTA_VELOCIDAD_Y *= -1
-                if rebote_laterales:
-                    rebote_laterales.play()
+                # --- Rebote en las paredes laterales ---
+                if pelota_rect.left <= 0 or pelota_rect.right >= ANCHO:
+                    PELOTA_VELOCIDAD_X *= -1
+                    if rebote_laterales:
+                        rebote_laterales.play()
 
-            # --- Rebote en la paleta ---
-            if pelota_rect.colliderect(paleta_rect) and PELOTA_VELOCIDAD_Y > 0:
-                PELOTA_VELOCIDAD_Y *= -1
-                if rebote_paleta:
-                    rebote_paleta.play()
+                # --- Rebote en el techo ---
+                if pelota_rect.top <= 0:
+                    PELOTA_VELOCIDAD_Y *= -1
+                    if rebote_laterales:
+                        rebote_laterales.play()
 
-                pelota_rect.bottom = paleta_rect.top
+                # --- Rebote en la paleta ---
+                if pelota_rect.colliderect(paleta_rect) and PELOTA_VELOCIDAD_Y > 0:
+                    PELOTA_VELOCIDAD_Y *= -1
+                    if rebote_paleta:
+                        rebote_paleta.play()
 
-            # --- Colisión con los ladrillos ---
-            for ladrillo in ladrillos[:]:
-                if pelota_rect.colliderect(ladrillo["rect"]):
+                    pelota_rect.bottom = paleta_rect.top
 
-                    color_del_ladrillo = COLORES_LADRILLOS[ladrillo["vida"]]
-                    if rebote_ladrillo:
-                        rebote_ladrillo.play()
+                # --- Colisión con los ladrillos ---
+                for ladrillo in ladrillos[:]:
+                    if pelota_rect.colliderect(ladrillo["rect"]):
 
-                    ladrillo["vida"] -= 1
+                        color_del_ladrillo = COLORES_LADRILLOS[ladrillo["vida"]]
+                        if rebote_ladrillo:
+                            rebote_ladrillo.play()
 
-                    if ladrillo["vida"] <= 0:
-                        centro_x = ladrillo["rect"].centerx
-                        centro_y = ladrillo["rect"].centery
-                        if romper_ladrillo:
-                            romper_ladrillo.play()
-                        # Llamado a la función
-                        crear_particulas(centro_x, centro_y, color_del_ladrillo)
+                        ladrillo["vida"] -= 1
 
-                        ladrillos.remove(ladrillo)
+                        if ladrillo["vida"] <= 0:
+                            centro_x = ladrillo["rect"].centerx
+                            centro_y = ladrillo["rect"].centery
+                            if romper_ladrillo:
+                                romper_ladrillo.play()
+                            # Llamado a la función
+                            crear_particulas(centro_x, centro_y, color_del_ladrillo)
 
-                    superposicion_x = min(pelota_rect.right, ladrillo["rect"].right) - max(pelota_rect.left, ladrillo["rect"].left)
-                    superposicion_y = min(pelota_rect.bottom, ladrillo["rect"].bottom) - max(pelota_rect.top, ladrillo["rect"].top)
+                            ladrillos.remove(ladrillo)
 
-                    if superposicion_x < superposicion_y:
-                        PELOTA_VELOCIDAD_X *= -1
-                        if PELOTA_VELOCIDAD_X > 0:
-                            pelota_rect.left = ladrillo["rect"].right
+                        superposicion_x = min(pelota_rect.right, ladrillo["rect"].right) - max(pelota_rect.left, ladrillo["rect"].left)
+                        superposicion_y = min(pelota_rect.bottom, ladrillo["rect"].bottom) - max(pelota_rect.top, ladrillo["rect"].top)
+
+                        if superposicion_x < superposicion_y:
+                            PELOTA_VELOCIDAD_X *= -1
+                            if PELOTA_VELOCIDAD_X > 0:
+                                pelota_rect.left = ladrillo["rect"].right
+                            else:
+                                pelota_rect.right = ladrillo["rect"].left
                         else:
-                            pelota_rect.right = ladrillo["rect"].left
+                            PELOTA_VELOCIDAD_Y *= -1
+                            if PELOTA_VELOCIDAD_Y > 0:
+                                pelota_rect.top = ladrillo["rect"].bottom
+                            else:
+                                pelota_rect.bottom = ladrillo["rect"].top
+
+                        break
+
+                # En caso de caer al vacío
+                if pelota_rect.top > ALTO:
+                    vidas -= 1
+                    if perder_vida:
+                        perder_vida.play()
+                    if vidas > 0:
+                        pelota_rect.center = (ANCHO // 2, ALTO // 2)
+                        pelota_en_movimiento = False
                     else:
-                        PELOTA_VELOCIDAD_Y *= -1
-                        if PELOTA_VELOCIDAD_Y > 0:
-                            pelota_rect.top = ladrillo["rect"].bottom
-                        else:
-                            pelota_rect.bottom = ladrillo["rect"].top
+                        if game_over:
+                            game_over.play()
+                        pygame.mixer.music.stop()
+                        juego_terminado = True
+                        pelota_en_movimiento = False
 
-                    break
-
-            # En caso de caer al vacío
-            if pelota_rect.top > ALTO:
-                vidas -= 1
-                if perder_vida:
-                    perder_vida.play()
-                if vidas > 0:
-                    pelota_rect.center = (ANCHO // 2, ALTO // 2)
-                    pelota_en_movimiento = False
-                else:
-                    if game_over:
-                        game_over.play()
+                # Comprobar condición de victoria
+                if len(ladrillos) == 0:
+                    victoria = True
                     pygame.mixer.music.stop()
-                    juego_terminado = True
-                    pelota_en_movimiento = False
 
-        # ========================================================
-        # ACTUALIZACIÓN DE LAS PARTÍCULAS
-        # ========================================================
+            # ========================================================
+            # ACTUALIZACIÓN DE LAS PARTÍCULAS
+            # ========================================================
 
-        for p in particulas[:]:
-            p["x"] += p["vel_x"]
-            p["y"] += p["vel_y"]
+            for p in particulas[:]:
+                p["x"] += p["vel_x"]
+                p["y"] += p["vel_y"]
 
-            p["vel_y"] += 0.5
+                p["vel_y"] += 0.5
 
-            p["tiempo_vida"] -= 1
+                p["tiempo_vida"] -= 1
 
-            if p["tiempo_vida"] <= 0:
-                particulas.remove(p)
+                if p["tiempo_vida"] <= 0:
+                    particulas.remove(p)
 
-    # ---- Dibujo ----
-    pantalla.fill(NEGRO) # Fondo negro para empezar
+        # ---- Dibujo ----
+        
 
-    # En esta sección dibujaremos la pelota, la paleta y los ladrillos
+        # En esta sección dibujaremos la pelota, la paleta y los ladrillos
 
-    # Dibujamos los ladrillos en base a la lista
-    for ladrillo in ladrillos:
-        color_actual = COLORES_LADRILLOS[ladrillo["vida"]]
-        pygame.draw.rect(pantalla, color_actual, ladrillo["rect"])
-        pygame.draw.rect(pantalla, NEGRO, ladrillo["rect"], 2)
+        # Dibujamos los ladrillos en base a la lista
+        for ladrillo in ladrillos:
+            color_actual = COLORES_LADRILLOS[ladrillo["vida"]]
+            pygame.draw.rect(pantalla, color_actual, ladrillo["rect"])
+            pygame.draw.rect(pantalla, NEGRO, ladrillo["rect"], 2)
 
-    # Dibujamos las partículas
-    for p in particulas:
-        pygame.draw.rect(pantalla, p["color"], (p["x"], p["y"], 4, 4))
+        # Dibujamos las partículas
+        for p in particulas:
+            pygame.draw.rect(pantalla, p["color"], (p["x"], p["y"], 4, 4))
 
-    #Dibujamos la paleta
-    pygame.draw.rect(pantalla, AZUL, paleta_rect)
+        #Dibujamos la paleta
+        pygame.draw.rect(pantalla, AZUL, paleta_rect)
 
-    # Dibujamos la pelota
-    pygame.draw.circle(pantalla, BLANCO, pelota_rect.center, PELOTA_RADIO)
+        # Dibujamos la pelota
+        pygame.draw.circle(pantalla, ROJO, pelota_rect.center, PELOTA_RADIO)
 
-    # Dibujamos el contador de vidas en la esquina superior izquierda
-    texto_vidas = fuente.render(f"Vidas: {vidas}", True, BLANCO)
+        # Dibujamos el contador de vidas en la esquina superior izquierda
+        texto_vidas = fuente.render(f"Vidas: {vidas}", True, BLANCO)
 
-    pantalla.blit(texto_vidas, (20,20))
+        pantalla.blit(texto_vidas, (20,20))
 
-    if juego_terminado:
-        texto_game_over = fuente_game_over.render("GAME OVER", True, ROJO)
-        rect_texto = texto_game_over.get_rect(center = (ANCHO // 2, ALTO // 2))
-        pantalla.blit(texto_game_over, rect_texto)
+        # Mensaje de game over
+        if juego_terminado:
+            texto_game_over = fuente_game_over.render("GAME OVER", True, ROJO)
+            rect_texto = texto_game_over.get_rect(center = (ANCHO // 2, ALTO // 2 - 50))
+            pantalla.blit(texto_game_over, rect_texto)
+
+            texto_reiniciar = fuente.render("Presiona 'R' para volver a jugar", True, BLANCO)
+            rect_reiniciar = texto_reiniciar.get_rect(center = (ANCHO // 2, ALTO // 2 + 50))
+            pantalla.blit(texto_reiniciar, rect_reiniciar)
+
+        # Mensaje de victoria
+        if victoria:
+            texto_victoria = fuente_victoria.render("HAS GANADO!!!", True, VERDE)
+            rect_victoria = texto_victoria.get_rect(center = (ANCHO // 2, ALTO // 2 - 50))
+            pantalla.blit(texto_victoria, rect_victoria)
+
+            texto_reiniciar = fuente.render("Presiona 'R' para volver a jugar", True, BLANCO)
+            rect_reiniciar = texto_reiniciar.get_rect(center = (ANCHO // 2, ALTO // 2 + 50))
+            pantalla.blit(texto_reiniciar, rect_reiniciar)
 
     # Actualizar pantalla
     pygame.display.flip()
