@@ -1,0 +1,192 @@
+import pygame
+import sys
+import settings as cfg
+from entities import Paleta, Pelota, Particula
+
+class Juego:
+    def __init__(self):
+        pygame.init()
+        pygame.mixer.init()
+
+        self.pantalla = pygame.display.set_mode((cfg.ANCHO, cfg.ALTO))
+        pygame.display.set_caption(cfg.TITULO)
+        self.clock = pygame.time.Clock()
+
+        # Fuentes
+        self.fuente = pygame.font.Font(None, 48)
+        self.fuente_grande = pygame.font.Font(None, 100)
+        self.fuente_menu = pygame.font.Font(None, 60)
+
+        self.sonidos = self.cargar_sonidos()
+
+        # Imagen
+        try:
+            self.imagen_portada = pygame.image.load("assets/imgs/new_break_out_portada.png").convert()
+            self.imagen_portada = pygame.transform.scale(self.imagen_portada, (cfg.ANCHO, cfg.ALTO))
+        except FileNotFoundError:
+            self.imagen_portada = pygame.Surface((cfg.ANCHO, cfg.ALTO))
+            self.imagen_portada.fill((30, 30, 30))
+
+        self.estado = cfg.ESTADO_MENU
+        self.run = True
+
+        # Inicializar variables de juego
+        self.iniciar_nueva_partida()
+
+    def cargar_sonidos(self):
+        sonidos = {}
+        try:
+            sonidos['paleta'] = pygame.mixer.Sound("assets/sounds/rebote_paleta.wav")
+            sonidos['pared'] = pygame.mixer.Sound("assets/sounds/rebote_laterales.wav")
+            sonidos['golpe'] = pygame.mixer.Sound("assets/sounds/rebote_ladrillo.wav")
+            sonidos['romper'] = pygame.mixer.Sound("assets/sounds/rompe_ladrillo.wav")
+            sonidos['perder'] = pygame.mixer.Sound("assets/sounds/perder_vida.mp3")
+            sonidos['game_over'] = pygame.mixer.Sound("assets/sounds/game_over.mp3")
+            pygame.mixer.music.load("assets/sounds/background_theme.mp3")
+            pygame.mixer.music.set_volume(0.2)
+        except pygame.error as e:
+            print(f"Error cargando sonidos: {e}")
+        return sonidos
+
+    def iniciar_nueva_partida(self):
+        self.vidas = 5
+        self.juego_terminado = False
+        self.victoria = False
+        self.paleta = Paleta()
+        self.pelota = Pelota()
+        self.ladrillos = []
+        self.particulas = []
+        self.crear_ladrillos()
+
+    def crear_ladrillos(self):
+        self.ladrillos.clear()
+        espacio_total_ancho = (cfg.COLUMNAS * cfg.LADRILLO_ANCHO) + ((cfg.COLUMNAS - 1) * cfg.MARGEN)
+        inicio_x = (cfg.ANCHO - espacio_total_ancho) // 2
+        inicio_y = 60
+
+        for fila in range(cfg.FILAS):
+            for columna in range(cfg.COLUMNAS):
+                x = inicio_x + columna * (cfg.LADRILLO_ANCHO + cfg.MARGEN)
+                y = inicio_y + fila * (cfg.LADRILLO_ALTO + cfg.MARGEN)
+                vida_inicial = 5 - fila
+                nuevo_ladrillo = {
+                    "rect": pygame.Rect(x, y, cfg.LADRILLO_ANCHO, cfg.LADRILLO_ALTO),
+                    "vida": vida_inicial
+                }
+                self.ladrillos.append(nuevo_ladrillo)
+
+    def manejar_eventos(self):
+        for evento in pygame.event.get():
+            if evento.type == pygame.QUIT:
+                self.run = False
+            if evento.type == pygame.KEYDOWN:
+                if evento.key == pygame.K_ESCAPE:
+                    self.run = False
+
+                if self.estado == cfg.ESTADO_MENU:
+                    if evento.key == pygame.K_SPACE:
+                        self.iniciar_nueva_partida()
+                        self.estado = cfg.ESTADO_JUGANDO
+                        if not pygame.mixer.music.get_busy():
+                            pygame.mixer.music.play(-1)
+
+                elif self.estado == cfg.ESTADO_JUGANDO:
+                    if evento.key == pygame.K_SPACE and not self.pelota.en_movimiento and not self.juego_terminado and not self.victoria:
+                        self.pelota.lanzar()
+                        if (self.juego_terminado or self.victoria) and evento.key == pygame.K_r:
+                            self.iniciar_nueva_partida()
+                            if not pygame.mixer.music.get_busy():
+                                pygame.mixer.music.play(-1)
+
+    def actualizar(self):
+        if self.estado == cfg.ESTADO_JUGANDO and not self.juego_terminado and not self.victoria:
+            teclas = pygame.key.get_pressed()
+            self.paleta.mover(teclas)
+
+            # Lógica de la pelota
+            resultado = self.pelota.mover(self.paleta.rect, self.ladrillos, self.sonidos)
+
+            if isinstance(resultado, tuple):
+                x, y, color = resultado
+                for _ in range(15):
+                    self.particulas.append(Particula(x, y, color))
+                    
+            elif resultado == "PERDIDA":
+                self.vidas -= 1
+                if self.sonidos.get('perder'): self.sonidos['perder'].play()
+                if self.vidas > 0:
+                    self.pelota.reiniciar()
+                else:
+                    if self.sonidos.get('game_over'): self.sonidos['game_over'].play()
+                    pygame.mixer.music.stop()
+                    self.juego_terminado = True
+
+            for p in self.particulas[:]:
+                if not p.actualizar():
+                    self.particulas.remove(p)
+
+
+            if len(self.ladrillos) == 0:
+                self.victoria = True
+                pygame.mixer.music.stop()
+
+    def dibujar(self):
+        if self.estado == cfg.ESTADO_MENU:
+            self.pantalla.blit(self.imagen_portada, (0, 0))
+            if pygame.time.get_ticks() % 1000 < 600:
+                texto = self.fuente_menu.render("Presiona ESPACIO para jugar!", True, cfg.BLANCO)
+                rect = texto.get_rect(center = (cfg.ANCHO // 2, cfg.ALTO - 150))
+                self.pantalla.blit(texto, rect)
+
+        elif self.estado == cfg.ESTADO_JUGANDO:
+            self.pantalla.fill(cfg.NEGRO)
+
+            # Dibujar ladrillos
+            for ladrillo in self.ladrillos:
+                color = cfg.COLORES_LADRILLOS[ladrillo["vida"]]
+                pygame.draw.rect(self.pantalla, color, ladrillo["rect"])
+                pygame.draw.rect(self.pantalla, cfg.NEGRO, ladrillo["rect"], 2)
+
+            # Dibujar paleta y pelota (que ya incluye sus propias estelas)
+            self.paleta.dibujar(self.pantalla)
+            self.pelota.dibujar(self.pantalla)
+
+            # Texto de vidas
+            texto_vidas = self.fuente.render(f"Vidas: {self.vidas}", True, cfg.BLANCO)
+            self.pantalla.blit(texto_vidas, (20, 20))
+
+            # Dibujar partículas
+            for p in self.particulas:
+                p.dibujar(self.pantalla)
+
+            # Mensajes finales
+            if self.juego_terminado:
+                texto = self.fuente_grande.render("GAME OVER", True, cfg.ROJO)
+                rect = texto.get_rect(center = (cfg.ANCHO // 2, cfg.ALTO // 2 - 50))
+                self.pantalla.blit(texto, rect)
+                self.mostrar_reinicio()
+
+            if self.victoria:
+                texto = self.fuente_grande.render("HAS GANADO!!!", True, cfg.VERDE)
+                rect = texto.get_rect(center = (cfg.ANCHO // 2, cfg.ALTO // 2 - 50))
+                self.pantalla.blit(texto, rect)
+                self.mostrar_reinicio()
+
+        pygame.display.flip()
+
+    def mostrar_reinicio(self):
+        texto = self.fuente.render("Presiona 'R' para volver a jugar o 'ESC' para salir", True, cfg.BLANCO)
+        rect = texto.get_rect(center = (cfg.ANCHO // 2, cfg.ALTO // 2 + 50))
+        self.pantalla.blit(texto, rect)
+
+    def ejecutar(self):
+        while self.run:
+            self.manejar_eventos()
+            self.actualizar()
+            self.dibujar()
+            self.clock.tick(cfg.FPS)
+
+        pygame.quit()
+        sys.exit()
+
+
