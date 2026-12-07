@@ -1,7 +1,7 @@
 import pygame
 import sys
 import settings as cfg
-from entities import Paleta, Pelota, Particula
+from entities import Paleta, Pelota, Particula, Ladrillo
 
 class Juego:
     def __init__(self):
@@ -19,13 +19,8 @@ class Juego:
 
         self.sonidos = self.cargar_sonidos()
 
-        # Imagen
-        try:
-            self.imagen_portada = pygame.image.load("assets/imgs/new_break_out_portada.png").convert()
-            self.imagen_portada = pygame.transform.scale(self.imagen_portada, (cfg.ANCHO, cfg.ALTO))
-        except FileNotFoundError:
-            self.imagen_portada = pygame.Surface((cfg.ANCHO, cfg.ALTO))
-            self.imagen_portada.fill((30, 30, 30))
+        # Cargar imágenes
+        self.cargar_imagenes()
 
         self.estado = cfg.ESTADO_MENU
         self.run = True
@@ -48,6 +43,31 @@ class Juego:
             print(f"Error cargando sonidos: {e}")
         return sonidos
 
+    def cargar_imagenes(self):
+        # 1. Cargar imagen de portada
+        try:
+            self.imagen_portada = pygame.image.load("assets/imgs/new_break_out_portada.png").convert()
+            self.imagen_portada = pygame.transform.scale(self.imagen_portada, (cfg.ANCHO, cfg.ALTO))
+        except FileNotFoundError:
+            self.imagen_portada = pygame.Surface((cfg.ANCHO, cfg.ALTO))
+            self.imagen_portada.fill((30, 30, 30))
+
+        # 2. Cargar imagen de fondo
+        try:
+            self.fondo = pygame.image.load(cfg.RUTA_FONDO).convert()
+            self.fondo = pygame.transform.scale(self.fondo, (cfg.ANCHO, cfg.ALTO))
+        except FileNotFoundError:
+            print("Aviso: No se encontró el fondo del juego. Usando fondo negro")
+            self.fondo = pygame.Surface((cfg.ANCHO, cfg.ALTO))
+            self.fondo.fill(cfg.NEGRO)
+
+        # 3. Cargar spritesheet de ladrillos
+        try:
+            self.spritesheet_ladrillos = pygame.image.load(cfg.RUTA_LADRILLOS).convert_alpha()
+        except FileNotFoundError:
+            print("Aviso: no se encontró el spritesheet de ladrillos")
+            self.spritesheet_ladrillos = None
+
     def iniciar_nueva_partida(self):
         self.vidas = 5
         self.juego_terminado = False
@@ -68,11 +88,10 @@ class Juego:
             for columna in range(cfg.COLUMNAS):
                 x = inicio_x + columna * (cfg.LADRILLO_ANCHO + cfg.MARGEN)
                 y = inicio_y + fila * (cfg.LADRILLO_ALTO + cfg.MARGEN)
-                vida_inicial = 5 - fila
-                nuevo_ladrillo = {
-                    "rect": pygame.Rect(x, y, cfg.LADRILLO_ANCHO, cfg.LADRILLO_ALTO),
-                    "vida": vida_inicial
-                }
+
+                vida_inicial = cfg.FILAS - fila
+
+                nuevo_ladrillo = Ladrillo(x, y, vida_inicial, self.spritesheet_ladrillos)
                 self.ladrillos.append(nuevo_ladrillo)
 
     def manejar_eventos(self):
@@ -93,10 +112,10 @@ class Juego:
                 elif self.estado == cfg.ESTADO_JUGANDO:
                     if evento.key == pygame.K_SPACE and not self.pelota.en_movimiento and not self.juego_terminado and not self.victoria:
                         self.pelota.lanzar()
-                        if (self.juego_terminado or self.victoria) and evento.key == pygame.K_r:
-                            self.iniciar_nueva_partida()
-                            if not pygame.mixer.music.get_busy():
-                                pygame.mixer.music.play(-1)
+                    if (self.juego_terminado or self.victoria) and evento.key == pygame.K_r:
+                        self.iniciar_nueva_partida()
+                        if not pygame.mixer.music.get_busy():
+                            pygame.mixer.music.play(-1)
 
     def actualizar(self):
         if self.estado == cfg.ESTADO_JUGANDO and not self.juego_terminado and not self.victoria:
@@ -139,13 +158,11 @@ class Juego:
                 self.pantalla.blit(texto, rect)
 
         elif self.estado == cfg.ESTADO_JUGANDO:
-            self.pantalla.fill(cfg.NEGRO)
+            self.pantalla.blit(self.fondo, (0, 0))
 
             # Dibujar ladrillos
             for ladrillo in self.ladrillos:
-                color = cfg.COLORES_LADRILLOS[ladrillo["vida"]]
-                pygame.draw.rect(self.pantalla, color, ladrillo["rect"])
-                pygame.draw.rect(self.pantalla, cfg.NEGRO, ladrillo["rect"], 2)
+                ladrillo.dibujar(self.pantalla)
 
             # Dibujar paleta y pelota (que ya incluye sus propias estelas)
             self.paleta.dibujar(self.pantalla)

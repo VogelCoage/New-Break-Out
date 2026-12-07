@@ -17,32 +17,47 @@ AZUL = (0,100,255)
 ROJO = (255,50,50)
 AMARILLO = (255,255,0)
 VERDE = (50,255,50)
+ROSA = (255, 105, 180)
+MORADO = (150, 50, 255)
 
 COLORES_LADRILLOS = {
-    1: BLANCO,
-    2: AZUL,
+    1: ROJO,
+    2: MORADO,
     3: VERDE,
     4: AMARILLO,
-    5: ROJO
+    5: AZUL,
+    6: ROSA
 }
 
-# Paleta
-PALETA_ANCHO = 150
-PALETA_ALTO = 20
-PALETA_VELOCIDAD = 8
+ESCALA = 0.75
 
-# Pelota
-PELOTA_RADIO = 15
-PELOTA_VELOCIDAD_X = 7
-PELOTA_VELOCIDAD_Y = 7
+# Paleta (Original: 150 x 20)
+PALETA_ANCHO = int(150 * ESCALA)
+PALETA_ALTO = int(20 * ESCALA)
+PALETA_VELOCIDAD = int(8 * ESCALA)
+ 
+# Pelota (Original: radio = 15)
+PELOTA_RADIO = int(15 * ESCALA)
+PELOTA_VELOCIDAD_X = int(7 * ESCALA)
+PELOTA_VELOCIDAD_Y = int(7 * ESCALA)
 ESTELA_VIDA = 30
 
-# Ladrillos
-LADRILLO_ANCHO = 100
-LADRILLO_ALTO = 30
-MARGEN = 10
-FILAS = 5
-COLUMNAS = 10
+# Ladrillos (Original: 100 x 30)
+LADRILLO_ANCHO = int(100 * ESCALA)
+LADRILLO_ALTO = int(30 * ESCALA)
+MARGEN = int(10 * ESCALA)
+FILAS = 6
+COLUMNAS = 14
+
+# ============================================================
+# RUTAS DE IMÁGENES Y SPRITESHEET
+# ============================================================
+RUTA_FONDO = "assets/imgs/background.png"
+RUTA_PELOTA = "assets/imgs/pelota.png"
+RUTA_LADRILLOS = "assets/imgs/bloques.png"
+
+SPRITE_LADRILLO_ANCHO = 100
+SPRITE_LADRILLO_ALTO = 30
 
 # Estados del juego
 ESTADO_MENU = "MENU"

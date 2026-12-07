@@ -109,6 +109,14 @@ class Pelota:
         self.en_movimiento = False
         self.estelas = []
 
+        # Cargar imagen de la pelota
+        try:
+            self.imagen = pygame.image.load(cfg.RUTA_PELOTA).convert_alpha()
+            self.imagen = pygame.transform.scale(self.imagen, (self.rect.width, self.rect.height))
+        except Exception as e:
+            print(f"Error cargando la imagen de la pelota: {e}")
+            self.imagen = None
+
     def lanzar(self):
         self.en_movimiento = True
         direccion = random.choice([1, -1])
@@ -155,18 +163,20 @@ class Pelota:
 
         # Colisión con ladrillos
         for ladrillo in ladrillos[:]:
-            if self.rect.colliderect(ladrillo["rect"]):
-                color_del_ladrillo = cfg.COLORES_LADRILLOS[ladrillo["vida"]]
+            if self.rect.colliderect(ladrillo.rect):
+                color_del_ladrillo = cfg.COLORES_LADRILLOS[ladrillo.vida]
                 if sonidos.get('golpe'): sonidos['golpe'].play()
 
-                ladrillo["vida"] -= 1
+                ladrillo.vida -= 1
+
+                ladrillo.actualizar_imagen()
 
                 # Si el ladrillo se rompe
-                if ladrillo["vida"] <= 0:
+                if ladrillo.vida <= 0:
                     if sonidos.get('romper'): sonidos['romper'].play()
                     
                     # 1. Guardamos los datos del centro y el color
-                    centro_roto = (ladrillo["rect"].centerx, ladrillo["rect"].centery, color_del_ladrillo)
+                    centro_roto = (ladrillo.rect.centerx, ladrillo.rect.centery, color_del_ladrillo)
                     # 2. Eliminamos el ladrillo de la lista
                     ladrillos.remove(ladrillo)
                     
@@ -178,17 +188,17 @@ class Pelota:
 
                 # Lógica de rebote (Superposición) SOLO si el ladrillo no se rompió
                 else:
-                    superposicion_x = min(self.rect.right, ladrillo["rect"].right) - max(self.rect.left, ladrillo["rect"].left)
-                    superposicion_y = min(self.rect.bottom, ladrillo["rect"].bottom) - max(self.rect.top, ladrillo["rect"].top)
+                    superposicion_x = min(self.rect.right, ladrillo.rect.right) - max(self.rect.left, ladrillo.rect.left)
+                    superposicion_y = min(self.rect.bottom, ladrillo.rect.bottom) - max(self.rect.top, ladrillo.rect.top)
 
                     if superposicion_x < superposicion_y:
                         self.vel_x *= -1
-                        if self.vel_x > 0: self.rect.left = ladrillo["rect"].right
-                        else: self.rect.right = ladrillo["rect"].left
+                        if self.vel_x > 0: self.rect.left = ladrillo.rect.right
+                        else: self.rect.right = ladrillo.rect.left
                     else:
                         self.vel_y *= -1
-                        if self.vel_y > 0: self.rect.top = ladrillo["rect"].bottom
-                        else: self.rect.bottom = ladrillo["rect"].top
+                        if self.vel_y > 0: self.rect.top = ladrillo.rect.bottom
+                        else: self.rect.bottom = ladrillo.rect.top
                     
                     break # Salimos del bucle porque ya rebotamos
 
@@ -202,5 +212,65 @@ class Pelota:
         # Dibujar estelas primero para que queden debajo de la pelota
         for e in self.estelas:
             e.dibujar(pantalla)
-        pygame.draw.circle(pantalla, cfg.ROJO, self.rect.center, cfg.PELOTA_RADIO)
+
+        if self.imagen:
+            pantalla.blit(self.imagen, self.rect)
+        else:
+            pygame.draw.circle(pantalla, cfg.ROJO, self.rect.center, cfg.PELOTA_RADIO)
+
+# ============================================================
+# CLASE LADRILLO
+# ============================================================
+class Ladrillo:
+    def __init__(self, x, y, vida, imagen_spritesheet):
+        self.rect = pygame.Rect(x, y, cfg.LADRILLO_ANCHO, cfg.LADRILLO_ALTO)
+        self.vida = vida
+        self.spritesheet = imagen_spritesheet
+        self.imagen = None
+
+        self.actualizar_imagen()
+
+    def actualizar_imagen(self):
+        if not self.spritesheet:
+            return
+
+        mapeo_vidas = {
+            1: 0,
+            2: 1,
+            3: 5,
+            4: 2,
+            5: 4,
+            6: 3
+        }
+
+        indice_sprite = mapeo_vidas.get(self.vida, 0)
+
+        COLUMNAS_SPRITESHEET = 3
+        columna_sprite = indice_sprite % COLUMNAS_SPRITESHEET
+        fila_sprite = indice_sprite // COLUMNAS_SPRITESHEET
+
+        x_spritesheet = columna_sprite * cfg.SPRITE_LADRILLO_ANCHO
+        y_spritesheet = fila_sprite * cfg.SPRITE_LADRILLO_ALTO
+
+        try:
+            recorte = self.spritesheet.subsurface((
+                x_spritesheet,
+                y_spritesheet,
+                cfg.SPRITE_LADRILLO_ANCHO,
+                cfg.SPRITE_LADRILLO_ALTO
+            ))
+
+            recorte = recorte.convert_alpha()
+
+            self.imagen = pygame.transform.smoothscale(recorte, (self.rect.width, self.rect.height))
+        except Exception as e:
+            print(f"Error al recortar el sprite (vida {self.vida}): {e}")
+            self.imagen = None
+
+    def dibujar(self, pantalla):
+        if self.imagen:
+            pantalla.blit(self.imagen, self.rect)
+        else:
+            pygame.draw.rect(pantalla, cfg.COLORES_LADRILLOS[self.vida], self.rect)
+            pygame.draw.rect(pantalla, cfg.NEGRO, self.rect, 1)
 

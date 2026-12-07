@@ -1,5 +1,5 @@
 # ===============================================================================
-# BREAKOUT CLONE - PASO 6.9: MODULARIZACIÓN, REORGANIZACIÓN Y LIMPIEZA DEL CÓDIGO
+# BREAKOUT CLONE - PASO 7.0: IMPLEMENTACIÓN DE SPRITES Y UN BACKGROUND
 # ===============================================================================
 from game import Juego
 
