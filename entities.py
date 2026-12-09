@@ -68,6 +68,25 @@ class Particula:
         pygame.draw.rect(pantalla, self.color, (int(self.x), int(self.y), tamanio_actual, tamanio_actual))
 
 # ============================================================
+# CLASE CORAZÓN (Para las vidas)
+# ============================================================
+class Corazon:
+    def __init__(self, x, y, imagen):
+        self.rect = pygame.Rect(x, y, cfg.CORAZON_ANCHO, cfg.CORAZON_ALTO)
+
+        if imagen:
+            self.imagen = pygame.transform.scale(imagen, (self.rect.width, self.rect.height))
+        else:
+            self.imagen = None
+
+    def dibujar(self, pantalla):
+        if self.imagen:
+            pantalla.blit(self.imagen, self.rect)
+        else:
+            pygame.draw.rect(pantalla, cfg.ROJO, self.rect)
+
+
+# ============================================================
 # CLASE PALETA (Paddle)
 # ============================================================
 class Paleta:
@@ -80,6 +99,13 @@ class Paleta:
         )
         self.velocidad = cfg.PALETA_VELOCIDAD
 
+        try:
+            self.imagen = pygame.image.load(cfg.RUTA_PALETA).convert_alpha()
+            self.imagen = pygame.transform.scale(self.imagen, (self.rect.width, self.rect.height))
+        except Exception as e:
+            print(f"Error al cargar la imagen de la paleta: {e}")
+            self.imagen = None
+
     def mover(self, teclas):
         if teclas[pygame.K_LEFT] or teclas[pygame.K_a]:
             self.rect.x -= self.velocidad
@@ -91,7 +117,10 @@ class Paleta:
                 self.rect.right = cfg.ANCHO
 
     def dibujar(self, pantalla):
-        pygame.draw.rect(pantalla, cfg.AZUL, self.rect)
+        if self.imagen:
+            pantalla.blit(self.imagen, self.rect)
+        else:
+            pygame.draw.rect(pantalla, cfg.AZUL, self.rect)
 
 # ============================================================
 # CLASE PELOTA

@@ -1,7 +1,7 @@
 import pygame
 import sys
 import settings as cfg
-from entities import Paleta, Pelota, Particula, Ladrillo
+from entities import Paleta, Pelota, Particula, Ladrillo, Corazon
 
 class Juego:
     def __init__(self):
@@ -68,6 +68,13 @@ class Juego:
             print("Aviso: no se encontró el spritesheet de ladrillos")
             self.spritesheet_ladrillos = None
 
+        # 4. Cargar imagen del corazón
+        try:
+            self.imagen_corazon = pygame.image.load(cfg.RUTA_CORAZON).convert_alpha()
+        except FileExistsError:
+            print("Aviso: no se encontró la imagen")
+            self.imagen_corazon = None
+
     def iniciar_nueva_partida(self):
         self.vidas = 5
         self.juego_terminado = False
@@ -76,7 +83,20 @@ class Juego:
         self.pelota = Pelota()
         self.ladrillos = []
         self.particulas = []
+
+        self.corazones = []
+        self.actualizar_corazones()
+
         self.crear_ladrillos()
+
+    def actualizar_corazones(self):
+        self.corazones.clear()
+        x_inicial = cfg.ANCHO - 50
+
+        for i in range(self.vidas):
+            x = x_inicial - (i * (cfg.CORAZON_ANCHO + cfg.CORAZON_ESPACIADO))
+            y = 20
+            self.corazones.append(Corazon(x, y, self.imagen_corazon))
 
     def crear_ladrillos(self):
         self.ladrillos.clear()
@@ -132,6 +152,9 @@ class Juego:
                     
             elif resultado == "PERDIDA":
                 self.vidas -= 1
+
+                self.actualizar_corazones()
+
                 if self.sonidos.get('perder'): self.sonidos['perder'].play()
                 if self.vidas > 0:
                     self.pelota.reiniciar()
@@ -169,8 +192,10 @@ class Juego:
             self.pelota.dibujar(self.pantalla)
 
             # Texto de vidas
-            texto_vidas = self.fuente.render(f"Vidas: {self.vidas}", True, cfg.BLANCO)
-            self.pantalla.blit(texto_vidas, (20, 20))
+            #texto_vidas = self.fuente.render(f"Vidas: {self.vidas}", True, cfg.BLANCO)
+            #self.pantalla.blit(texto_vidas, (20, 20))
+            for corazon in self.corazones:
+                corazon.dibujar(self.pantalla)
 
             # Dibujar partículas
             for p in self.particulas:

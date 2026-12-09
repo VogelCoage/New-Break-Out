@@ -33,7 +33,7 @@ ESCALA = 0.75
 
 # Paleta (Original: 150 x 20)
 PALETA_ANCHO = int(150 * ESCALA)
-PALETA_ALTO = int(20 * ESCALA)
+PALETA_ALTO = int(30 * ESCALA)
 PALETA_VELOCIDAD = int(8 * ESCALA)
  
 # Pelota (Original: radio = 15)
@@ -55,6 +55,13 @@ COLUMNAS = 14
 RUTA_FONDO = "assets/imgs/background.png"
 RUTA_PELOTA = "assets/imgs/pelota.png"
 RUTA_LADRILLOS = "assets/imgs/bloques.png"
+RUTA_PALETA = "assets/imgs/paddle.png"
+RUTA_CORAZON = "assets/imgs/corazon.png"
+
+# Configuración del corazón
+CORAZON_ANCHO = 30
+CORAZON_ALTO = 30
+CORAZON_ESPACIADO = 10
 
 SPRITE_LADRILLO_ANCHO = 100
 SPRITE_LADRILLO_ALTO = 30

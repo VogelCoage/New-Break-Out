@@ -1,5 +1,5 @@
 # ===============================================================================
-# BREAKOUT CLONE - PASO 7.0: IMPLEMENTACIÓN DE SPRITES Y UN BACKGROUND
+# BREAKOUT CLONE - PASO 7.0: IMPLEMENTACIÓN DE SPRITE PARA LA PALETA Y LAS VIDAS
 # ===============================================================================
 from game import Juego
 
