@@ -186,9 +186,39 @@ class Pelota:
             if sonidos.get('pared'): sonidos['pared'].play()
 
         if self.rect.colliderect(paleta_rect) and self.vel_y > 0:
+            # Calculamos el punto de impacto relativo al centro de la paleta
+            # Si el centro de la pelota está exactamente en el centro de la paleta, el impacto es 0
+            # Si golpea a la izquierda, el impacto es negativo. Si es a la derecha, positivo.
+            impacto_x = self.rect.centerx - paleta_rect.centerx
+
+            tercio_paleta = paleta_rect.width // 3
+
+            # La pelota siempre rebota hacia arriba al golpear la paleta
             self.vel_y *= -1
-            if sonidos.get('paleta'): sonidos['paleta'].play()
+
+            # Lógica de rebote según el tercio
+            # Si el impacto es menor al tercio negativo (golpeó la esquina izquierda)
+            if impacto_x < -tercio_paleta:
+                self.vel_x = -abs(self.vel_x) # Rebote en X para sacarla hacia la izquierda
+
+            # Si el impacto es mayor al tercio positivo (golpeó la esquina derecha)
+            elif impacto_x > tercio_paleta:
+                self.vel_x = abs(self.vel_x) # Rebote en X para sacarla hacia la derecha
+
+            # --- NUEVO: ANTI-BUCLE VERTICAL ---
+            # Si la velocidad en X es muy pequeña (casi 0), significa que la pelota
+            # va en línea recta. Le damos un pequeño empujón para evitar el bucle.
+            if abs(self.vel_x) < 1:
+                # Si el impacto fue a la izquierda del centro, la mandamos a la izquierda, si no, a la derecha
+                if impacto_x < 0:
+                    self.vel_x = -3 # Un empujón hacia la izquierda
+                else:
+                    self.vel_x = 3  # Un empujón hacia la derecha
+
             self.rect.bottom = paleta_rect.top
+                
+            if sonidos.get('paleta'): sonidos['paleta'].play()
+            
 
         # Colisión con ladrillos
         for ladrillo in ladrillos[:]:
@@ -264,17 +294,17 @@ class Ladrillo:
             return
 
         mapeo_vidas = {
-            1: 0,
-            2: 1,
-            3: 5,
-            4: 2,
-            5: 4,
-            6: 3
+            1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5,
+            7: 6, 8: 7,
+            9: 8, 10: 9,
+            11: 10, 12: 11,
+            13: 12, 14: 13
         }
 
-        indice_sprite = mapeo_vidas.get(self.vida, 0)
+        indice_sprite = mapeo_vidas.get(min(self.vida, 14), 0)
 
-        COLUMNAS_SPRITESHEET = 3
+        COLUMNAS_SPRITESHEET = 7
+        
         columna_sprite = indice_sprite % COLUMNAS_SPRITESHEET
         fila_sprite = indice_sprite // COLUMNAS_SPRITESHEET
 

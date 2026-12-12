@@ -76,13 +76,14 @@ class Juego:
             self.imagen_corazon = None
 
     def iniciar_nueva_partida(self):
-        self.vidas = 5
+        self.vidas = 10
         self.juego_terminado = False
         self.victoria = False
         self.paleta = Paleta()
         self.pelota = Pelota()
         self.ladrillos = []
         self.particulas = []
+        self.nivel_actual = 1
 
         self.corazones = []
         self.actualizar_corazones()
@@ -100,19 +101,40 @@ class Juego:
 
     def crear_ladrillos(self):
         self.ladrillos.clear()
-        espacio_total_ancho = (cfg.COLUMNAS * cfg.LADRILLO_ANCHO) + ((cfg.COLUMNAS - 1) * cfg.MARGEN)
+
+        # Seleccionar la plantilla según el nivel
+        if self.nivel_actual == 1:
+            plantilla = cfg.NIVEL_1
+        elif self.nivel_actual == 2:
+            plantilla = cfg.NIVEL_2
+        elif self.nivel_actual == 3:
+            plantilla = cfg.NIVEL_3
+        elif self.nivel_actual == 4:
+            plantilla = cfg.NIVEL_4
+        else:
+            plantilla = cfg.NIVEL_5
+
+        # Calcular el espacio para centrar los ladrillos
+        filas_plantilla = len(plantilla)
+        columnas_plantilla = len(plantilla[0])
+
+        espacio_total_ancho = (columnas_plantilla * cfg.LADRILLO_ANCHO) + ((columnas_plantilla - 1) * cfg.MARGEN)
         inicio_x = (cfg.ANCHO - espacio_total_ancho) // 2
         inicio_y = 60
 
-        for fila in range(cfg.FILAS):
-            for columna in range(cfg.COLUMNAS):
-                x = inicio_x + columna * (cfg.LADRILLO_ANCHO + cfg.MARGEN)
-                y = inicio_y + fila * (cfg.LADRILLO_ALTO + cfg.MARGEN)
+        # Leer la matriz y dibujar los ladrillos
 
-                vida_inicial = cfg.FILAS - fila
+        for fila in range(filas_plantilla):
+            for columna in range(columnas_plantilla):
+                vida_inicial = plantilla[fila][columna]
 
-                nuevo_ladrillo = Ladrillo(x, y, vida_inicial, self.spritesheet_ladrillos)
-                self.ladrillos.append(nuevo_ladrillo)
+                # Si la plantilla tiene un 0 no dibujamos el ladrillo
+                if vida_inicial > 0:
+                    x = inicio_x + columna * (cfg.LADRILLO_ANCHO + cfg.MARGEN)
+                    y = inicio_y + fila * (cfg.LADRILLO_ALTO + cfg.MARGEN)
+
+                    nuevo_ladrillo = Ladrillo(x, y, vida_inicial, self.spritesheet_ladrillos)
+                    self.ladrillos.append(nuevo_ladrillo)
 
     def manejar_eventos(self):
         for evento in pygame.event.get():
@@ -169,8 +191,16 @@ class Juego:
 
 
             if len(self.ladrillos) == 0:
-                self.victoria = True
-                pygame.mixer.music.stop()
+                if self.nivel_actual < 5:
+                    self.nivel_actual += 1
+                    self.crear_ladrillos()
+                    self.pelota.reiniciar()
+                    
+                    pygame.mixer.music.stop()
+                    pygame.mixer.music.play(-1)
+                else:
+                    self.victoria = True
+                    pygame.mixer.music.stop()
 
     def dibujar(self):
         if self.estado == cfg.ESTADO_MENU:
