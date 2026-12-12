@@ -70,11 +70,12 @@ COLUMNAS = 14
 # ============================================================
 # RUTAS DE IMÁGENES Y SPRITESHEET
 # ============================================================
-RUTA_FONDO = "assets/imgs/background.png"
+RUTA_FONDO = "assets/imgs/background2.png"
 RUTA_PELOTA = "assets/imgs/pelota.png"
 RUTA_LADRILLOS = "assets/imgs/bloques.png"
 RUTA_PALETA = "assets/imgs/paddle.png"
 RUTA_CORAZON = "assets/imgs/corazon.png"
+RUTA_HALO = "assets/imgs/halo.png"
 
 # Configuración del corazón
 CORAZON_ANCHO = 30

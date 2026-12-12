@@ -1,5 +1,6 @@
 import pygame
 import random
+import math
 import settings as cfg
 
 # ============================================================
@@ -41,19 +42,26 @@ class Particula:
         self.x = x
         self.y = y
         self.color = color
-        # Movimiento aleatorio explosivo
-        self.vel_x = random.uniform(-6, 6)
-        self.vel_y = random.uniform(-8, 2)
 
-        self.tamanio_inicial = 8
-        self.tiempo_vida = random.randint(25, 45)
+        # Movimiento aleatorio explosivo
+        self.vel_x = random.uniform(-5, 5)
+        self.vel_y = random.uniform(-12, -8)
+
+        self.tamanio_inicial = random.randint(4, 8)
+        self.tiempo_vida = random.randint(60, 100)
         self.tiempo_max = self.tiempo_vida
+
+        self.angulo = random.uniform(15, 360)
+        self.vel_angulo = random.uniform(-10, 10)
 
     def actualizar(self):
         # Física de la partícula
         self.x += self.vel_x
         self.y += self.vel_y
-        self.y += 0.5 # gravedad
+        self.vel_y += 0.6 # gravedad
+        self.vel_x *= 0.97
+
+        self.angulo += self.vel_angulo
 
         # Reducir tiempo de vida
         self.tiempo_vida -= 1
@@ -65,7 +73,66 @@ class Particula:
 
         # El tamaño se encoge proporcionalmente
         tamanio_actual = max(1, int(self.tamanio_inicial * proporcion))
-        pygame.draw.rect(pantalla, self.color, (int(self.x), int(self.y), tamanio_actual, tamanio_actual))
+
+        superficie = pygame.Surface((tamanio_actual, tamanio_actual), pygame.SRCALPHA)
+        superficie.fill(self.color)
+        superficie_rotada = pygame.transform.rotate(superficie, self.angulo)
+        rect_rotado = superficie_rotada.get_rect(center = (int(self.x), int(self.y)))
+        #pygame.draw.rect(pantalla, self.color, (int(self.x), int(self.y), tamanio_actual, tamanio_actual))
+        pantalla.blit(superficie_rotada, rect_rotado)
+
+# ============================================================
+# CLASE BRILLO (Partículas radiales para el ladrillo especial)
+# ============================================================
+class Brillo:
+    def __init__(self, x , y):
+        self.x = x
+        self.y = y
+        self.angulo = random.uniform(0, 6.28) # Ángulo aleatorio (2pi)
+        self.velocidad = random.uniform(0.5, 3.5)
+        self.tiempo_vida = random.randint(40, 70)
+        self.tiempo_max = self.tiempo_vida
+
+    def actualizar(self):
+        self.x += math.cos(self.angulo) * self.velocidad
+        self.y += math.sin(self.angulo) * self.velocidad
+        self.tiempo_vida -= 1
+        return self.tiempo_vida > 0
+
+    def dibujar(self, pantalla):
+        proporcion = self.tiempo_vida / self.tiempo_max
+        radio = max(2, int(6 * proporcion))
+        alpha = int(255 * proporcion)
+
+        superficie = pygame.Surface((radio, radio), pygame.SRCALPHA)
+
+        pygame.draw.circle(superficie, (255, 255, 255, alpha), (radio, radio), radio)
+        pygame.draw.circle(superficie, (255, 255, 0, alpha), (radio, radio), radio)
+        pantalla.blit(superficie, (int(self.x - radio), int(self.y - radio)))
+
+# ============================================================
+# CLASE ITEM VIDA (El corazón que cae)
+# ============================================================
+class ItemVida:
+    def __init__(self, x, y, imagen):
+        self.rect = pygame.Rect(x, y, cfg.CORAZON_ANCHO, cfg.CORAZON_ALTO)
+        self.velocidad_y = 2 # Cae lentamente
+        self.imagen = pygame.transform.scale(imagen, (self.rect.width, self.rect.height)) if imagen else None
+
+    def actualizar(self):
+        self.rect.y += self.velocidad_y
+        # Devuelve True si el corazón salió por debajo de la pantalla
+        return self.rect.top > cfg.ALTO
+
+    def dibujar(self, pantalla):
+        # Efecto parpadeante usando el tiempo del juego
+        if pygame.time.get_ticks() % 500 < 250:
+            if self.imagen:
+                pantalla.blit(self.imagen, self.rect)
+            else:
+                pygame.draw.rect(pantalla, cfg.ROJO, self.rect)
+
+
 
 # ============================================================
 # CLASE CORAZÓN (Para las vidas)
@@ -172,6 +239,9 @@ class Pelota:
             self.rect.centery = cfg.ALTO // 2
             return None
 
+        if self.vel_x == 0:
+            self.vel_x = random.choice(-2, 2)
+
         # Mover
         self.rect.x += self.vel_x
         self.rect.y += self.vel_y
@@ -205,10 +275,12 @@ class Pelota:
             elif impacto_x > tercio_paleta:
                 self.vel_x = abs(self.vel_x) # Rebote en X para sacarla hacia la derecha
 
+
+
             # --- NUEVO: ANTI-BUCLE VERTICAL ---
             # Si la velocidad en X es muy pequeña (casi 0), significa que la pelota
             # va en línea recta. Le damos un pequeño empujón para evitar el bucle.
-            if abs(self.vel_x) < 1:
+            if abs(self.vel_x) < 2:
                 # Si el impacto fue a la izquierda del centro, la mandamos a la izquierda, si no, a la derecha
                 if impacto_x < 0:
                     self.vel_x = -3 # Un empujón hacia la izquierda
@@ -235,7 +307,7 @@ class Pelota:
                     if sonidos.get('romper'): sonidos['romper'].play()
                     
                     # 1. Guardamos los datos del centro y el color
-                    centro_roto = (ladrillo.rect.centerx, ladrillo.rect.centery, color_del_ladrillo)
+                    #centro_roto = (ladrillo.rect.centerx, ladrillo.rect.centery, color_del_ladrillo)
                     # 2. Eliminamos el ladrillo de la lista
                     ladrillos.remove(ladrillo)
                     
@@ -243,7 +315,7 @@ class Pelota:
                     self.vel_y *= -1 # Rebote vertical simple para evitar que se quede atascada
                     
                     # 4. Retornamos los datos INMEDIATAMENTE
-                    return centro_roto 
+                    return ladrillo 
 
                 # Lógica de rebote (Superposición) SOLO si el ladrillo no se rompió
                 else:
@@ -281,11 +353,19 @@ class Pelota:
 # CLASE LADRILLO
 # ============================================================
 class Ladrillo:
-    def __init__(self, x, y, vida, imagen_spritesheet):
+    def __init__(self, x, y, vida, imagen_spritesheet, especial = False):
         self.rect = pygame.Rect(x, y, cfg.LADRILLO_ANCHO, cfg.LADRILLO_ALTO)
         self.vida = vida
+        self.especial = especial
         self.spritesheet = imagen_spritesheet
         self.imagen = None
+
+        # Cargar la imagen del halo una sola vez para ahorrar memoria
+        try:
+            self.imagen_halo = pygame.image.load(cfg.RUTA_HALO).convert_alpha()
+        except Exception as e:
+            print(f"Error cargando halo: {e}")
+            self.imagen_halo = None
 
         self.actualizar_imagen()
 
@@ -327,6 +407,19 @@ class Ladrillo:
             self.imagen = None
 
     def dibujar(self, pantalla):
+        # Si es especial, dibujamos un halo brillante DETRÁS del ladrillo
+        if self.especial and self.imagen_halo:
+            # Creamos una superficie un poco más grande que el ladrillo
+            halo_x = self.rect.centerx - (self.imagen_halo.get_width() // 2)
+            halo_y = self.rect.centery - (self.imagen_halo.get_height() // 2)
+            # Efecto de pulso usando el tiempo del juego (va de 100 a 255 de alpha)
+            pulso_alpha = 150 + int(100 * math.sin(pygame.time.get_ticks() / 200.0))
+
+            # Aplicamos la transparencia
+            self.imagen_halo.set_alpha(pulso_alpha)
+            
+            # Lo dibujamos centrado detrás del ladrillo
+            pantalla.blit(self.imagen_halo, (halo_x, halo_y))
         if self.imagen:
             pantalla.blit(self.imagen, self.rect)
         else:

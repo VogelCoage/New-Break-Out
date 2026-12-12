@@ -1,7 +1,8 @@
 import pygame
 import sys
+import random
 import settings as cfg
-from entities import Paleta, Pelota, Particula, Ladrillo, Corazon
+from entities import Paleta, Pelota, Particula, Ladrillo, Corazon, ItemVida, Brillo
 
 class Juego:
     def __init__(self):
@@ -11,6 +12,12 @@ class Juego:
         self.pantalla = pygame.display.set_mode((cfg.ANCHO, cfg.ALTO))
         pygame.display.set_caption(cfg.TITULO)
         self.clock = pygame.time.Clock()
+
+        self.total_ladrillos_inicial = 0
+        self.items_cayendo = []
+        self.brillos_especiales = []
+        self.evento_50_disparado = False
+        self.evento_75_disparado = False
 
         # Fuentes
         self.fuente = pygame.font.Font(None, 48)
@@ -85,6 +92,11 @@ class Juego:
         self.particulas = []
         self.nivel_actual = 1
 
+        self.items_cayendo.clear()
+        self.brillos_especiales.clear()
+        self.evento_50_disparado = False
+        self.evento_75_disparado = False
+
         self.corazones = []
         self.actualizar_corazones()
 
@@ -136,6 +148,8 @@ class Juego:
                     nuevo_ladrillo = Ladrillo(x, y, vida_inicial, self.spritesheet_ladrillos)
                     self.ladrillos.append(nuevo_ladrillo)
 
+        self.total_ladrillos_inicial = len(self.ladrillos)
+
     def manejar_eventos(self):
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
@@ -169,8 +183,23 @@ class Juego:
 
             if isinstance(resultado, tuple):
                 x, y, color = resultado
-                for _ in range(15):
+                for _ in range(25):
                     self.particulas.append(Particula(x, y, color))
+
+            # Si devolvió un objeto Ladrillo (se rompió)
+            elif hasattr(resultado, 'rect'):
+                ladrillo_roto = resultado
+
+                # Generar partículas
+                color = cfg.COLORES_LADRILLOS[ladrillo_roto.vida] if ladrillo_roto.vida > 0 else (255, 0, 0)
+
+                for _ in range(25):
+                    self.particulas.append(Particula(ladrillo_roto.rect.centerx, ladrillo_roto.rect.centery, color))
+
+                # Si el ladrillo era especial, soltar la vida
+                if ladrillo_roto.especial:
+                    self.items_cayendo.append(ItemVida(ladrillo_roto.rect.centerx, ladrillo_roto.rect.centery, self.imagen_corazon))
+
                     
             elif resultado == "PERDIDA":
                 self.vidas -= 1
@@ -189,11 +218,51 @@ class Juego:
                 if not p.actualizar():
                     self.particulas.remove(p)
 
+            # --- ACTUALIZAR BRILLOS ESPECIALES ---
+            for b in self.brillos_especiales[:]:
+                if not b.actualizar():
+                    self.brillos_especiales.remove(b)
 
+            # --- ACTUALIZAR CORAZONES QUE CAEN ---
+            for item in self.items_cayendo[:]:
+                if item.actualizar(): # Si salió de la pantalla
+                    self.items_cayendo.remove(item)
+                    self.vidas += 1
+                    self.actualizar_corazones()
+
+            # Generar brillos para el ladrillo especial
+            for ladrillo in self.ladrillos:
+                if ladrillo.especial:
+                    for _ in range(random.randint(2, 4)):
+                        self.brillos_especiales.append(Brillo(ladrillo.rect.centerx, ladrillo.rect.centery))
+
+            # --- LÓGICA DE EVENTOS ESPECIALES (50% y 75%) ---
+            if len(self.ladrillos) > 0:
+                porcentaje_destruido = 1 - (len(self.ladrillos) / self.total_ladrillos_inicial)
+
+                # Evento del 50% (Niveles 2, 3, 4, 5)
+                if not self.nivel_actual == 1 and porcentaje_destruido >= 0.5 and not self.evento_50_disparado:
+                    self.evento_50_disparado = True
+                    self.activar_ladrillo_especial()
+
+                # Evento del 75% (Solo Nivel 5)
+                if self.nivel_actual == 5 and porcentaje_destruido >= 0.75 and not self.evento_75_disparado:
+                    self.evento_75_disparado = True
+                    self.activar_ladrillo_especial()
+
+            # --- COMPROBAR VICTORIA / PASO DE NIVEL ---
             if len(self.ladrillos) == 0:
                 if self.nivel_actual < 5:
                     self.nivel_actual += 1
+                    
                     self.crear_ladrillos()
+
+                    # Limpiamos los brillos y eventos para el nuevo nivel
+                    self.items_cayendo.clear()
+                    self.brillos_especiales.clear()
+                    self.evento_50_disparado = False
+                    self.evento_75_disparado = False
+
                     self.pelota.reiniciar()
                     
                     pygame.mixer.music.stop()
@@ -212,6 +281,9 @@ class Juego:
 
         elif self.estado == cfg.ESTADO_JUGANDO:
             self.pantalla.blit(self.fondo, (0, 0))
+            # Dibujar brillos
+            for b in self.brillos_especiales:
+                b.dibujar(self.pantalla)
 
             # Dibujar ladrillos
             for ladrillo in self.ladrillos:
@@ -231,6 +303,11 @@ class Juego:
             for p in self.particulas:
                 p.dibujar(self.pantalla)
 
+            # Dibujar corazones que caen
+            for item in self.items_cayendo:
+                item.dibujar(self.pantalla)
+
+
             # Mensajes finales
             if self.juego_terminado:
                 texto = self.fuente_grande.render("GAME OVER", True, cfg.ROJO)
@@ -245,6 +322,14 @@ class Juego:
                 self.mostrar_reinicio()
 
         pygame.display.flip()
+
+    def activar_ladrillo_especial(self):
+        # Buscamos todos los ladrillos rojos (vida 1) que queden
+        rojos = [l for l in self.ladrillos if l.vida == 1]
+        if rojos:
+            # Elegimos uno al azar y lo marcamos como especial
+            ladrillo_elegido = random.choice(rojos)
+            ladrillo_elegido.especial = True
 
     def mostrar_reinicio(self):
         texto = self.fuente.render("Presiona 'R' para volver a jugar o 'ESC' para salir", True, cfg.BLANCO)
